@@ -104,13 +104,8 @@ def read_comment(text):
     m = re.search(r"room (\d{3})", t)
     if m:
         r["rooms"] = [m[1]]
-    who = r"(partner|husband|wife|friend|sister|brother|mum|mom|mother|dad|father|girlfriend|boyfriend|fianc\w*|colleague|son|daughter)"
-    if re.search(r"\bcot\b|bigger|larger|extra space|double bed|two of us|2 of us|both of us|(there.?ll|we.?ll|will) be (two|2)|(second|another|extra|one more) (person|guest|adult)|plus[- ]one|"
-                 r"booked (it )?for (one|1|myself|just me) but|" + who + r"\b.{0,50}\b(join\w*|coming|comes|too|as well|with me|staying|sharing|tagging|got (the )?(time|days?) off)|"
-                 r"(bringing|with) (my |our |a )" + who + r"|(baby|toddler|infant)", t):
+    if re.search(r"cot|bigger|larger|extra space", t):
         r["min_type"] = "double"
-    if re.search(r"(three|3|four|4) of us|(both|two|2|three|3) (of )?(the |our |my )?(kids|children)|(kids|children).{0,30}(join|coming|too|as well|with)|(bringing|with) (the|our|my) (kids|children)", t):
-        r["min_type"] = "family"
     return r
 
 
@@ -190,9 +185,6 @@ def parse_notice(text):
     return out
 
 
-MOBILITY = r"wheelchair|crutch|step.?free|stairs|single step|any steps|can.?t (manage|climb|do|walk)|cannot (manage|climb|walk)|knee|hip (surgery|replacement|operation)|surgery|broke(n)? (my )?(leg|ankle|foot)|mobility|walking (stick|frame)|ground floor"
-
-
 # ---------- the hotel ----------
 class Hotel:
     def __init__(self):
@@ -202,7 +194,6 @@ class Hotel:
         self.messages, self.repairs, self.cleaning, self.movers = {}, {}, {}, []
         self.dirty_since, self.notice_rules, self.after = {}, {}, 0
         self.warned, self.unplaced, self.seen, self.posted = set(), [], set(), {}
-        self.lift_out, self.need_ground, self.named = False, set(), ""
 
     def call(self, method, path, body=None):
         r = api(method, path, body)
@@ -267,8 +258,6 @@ class Hotel:
             self.gone.add(bid); self.assigned.pop(bid, None)
             self.dirty_since[str(d.get("room"))] = at
         elif kind == "message.received":
-            if bid and re.search(MOBILITY, str(d.get("text", "")), re.I):
-                self.need_ground.add(bid)
             self.messages[d.get("message_id")] = {"d": d, "at": at}
         elif kind == "cleaning.finished":
             self.cleaning.pop(str(d.get("room")), None)
@@ -281,11 +270,6 @@ class Hotel:
     def on_notice(self, text):
         log("\a\n" + "!" * 70 + "\nNOTICE: " + text + "\n" + "!" * 70)
         r = ai(NOTICE_SYS, text) or parse_notice(text)
-        self.named += " " + text.lower()
-        if re.search(r"\b(lift|elevator)", text, re.I):
-            self.lift_out = True
-            r["blocked_rooms"], r["clean_first"] = [], []   # floors named here are not closures
-            log(">>> LIFT OUT: moving guests who cannot use stairs to floor 1")
         for k in ("blocked_rooms", "clean_first", "repair_rooms"):
             r[k] = self.notice_rules.get(k, []) + [str(x) for x in r.get(k) or []]
         self.notice_rules = r
@@ -330,11 +314,6 @@ class Hotel:
                 log("COMMENT", bid, self.booking(bid).get("comment"), "->", self.prefs[bid])
         return self.prefs[bid]
 
-    def step_free(self, bid):
-        b = self.booking(bid)
-        return bool(bid in self.need_ground or b.get("step_free") or self.pref(bid).get("step_free")
-                    or re.search(MOBILITY, str(b.get("comment") or ""), re.I))
-
     def suits(self, bid, n):
         """Hard requirements from the booking itself."""
         b, p, r = self.booking(bid), self.pref(bid), self.rooms[n]
@@ -344,7 +323,7 @@ class Hotel:
             need = 2 if bid in self.arrived and self.now - self.arrived[bid] >= 10 else 3
         if SIZE.get(r.get("type"), 0) < need or n in self.rules()["blocked_rooms"]:
             return False
-        return not (self.step_free(bid) and int(r["floor"]) != 1)
+        return not ((b.get("step_free") or p.get("step_free")) and int(r["floor"]) != 1)
 
     def score(self, bid, n):
         """Lower is better. Comment wishes dominate, then keep scarce rooms back."""
@@ -457,34 +436,17 @@ class Hotel:
                 log("    ROOMS", " ".join("%s:%s%s%s" % (n, "occ" if r.get("occupied_by") else "",
                     "" if r.get("clean") else "dirty",
                     "held" if n in self.assigned.values() else "") for n, r in sorted(self.rooms.items())))
-        self.movers = []                          # staying guests with a good reason to move
-        blocked, taken = self.rules()["blocked_rooms"], set()
-        for n, r in list(self.rooms.items()):
-            who = r.get("occupied_by")
+        self.movers = []                          # guests staying in a blocked room
+        for n in self.rules()["blocked_rooms"]:
+            who = self.rooms.get(n, {}).get("occupied_by")
             if not who:
                 continue
-            bid = next((b for b in self.bids() if b not in self.gone
-                        and who in (b, self.booking(b).get("guest"))), who)
-            name = str(self.booking(bid).get("guest") or "").lower()
-            if self.lift_out and int(r["floor"]) != 1 and name and name in self.named:
-                self.need_ground.add(bid)         # the notice names this guest
-            stranded = (int(r["floor"]) != 1 and self.step_free(bid)
-                        and (self.lift_out or bid in self.need_ground))
-            if n not in blocked and not stranded:
-                continue
-            if self.posted.get(bid, n) != n and self.posted[bid] in self.rooms \
-                    and self.suits(bid, self.posted[bid]):
-                continue                          # move already sent
-            options = [m for m in self.rooms if m not in taken and self.free(m, bid, True) and self.suits(bid, m)]
+            bid = next((b for b in self.bids() if who in (b, self.booking(b).get("guest"))), who)
+            options = [m for m in self.rooms if self.free(m, bid, True) and self.suits(bid, m)]
             if options:
-                m = min(options, key=lambda m: (self.score(bid, m), m))
-                if self.assign(bid, m):
-                    taken.add(m)
+                self.assign(bid, min(options, key=lambda m: (self.score(bid, m), m)))
             else:
                 self.movers.append(bid)
-                if ("move", bid) not in self.warned:
-                    self.warned.add(("move", bid))
-                    log(">>> CANNOT MOVE YET", bid, name, "from", n, "- no suitable clean room")
 
     def do_cleaning(self):
         rules = self.rules()
