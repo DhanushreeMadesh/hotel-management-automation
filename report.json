@@ -1,0 +1,99 @@
+{
+ "report_time": "21:00",
+ "page": 1,
+ "pages": 4,
+ "bookings": [
+  {
+   "booking_id": "B7916",
+   "guest": "Ben Usman",
+   "room_type": "double",
+   "children": 1,
+   "step_free": false,
+   "nights": 4,
+   "status": "in_house",
+   "room": 404,
+   "comment": ""
+  },
+  {
+   "booking_id": "B7921",
+   "guest": "Hugo Rossi",
+   "room_type": "double",
+   "children": 1,
+   "step_free": false,
+   "nights": 3,
+   "status": "in_house",
+   "room": 304,
+   "comment": ""
+  },
+  {
+   "booking_id": "B7923",
+   "guest": "Rosa Patel",
+   "room_type": "single",
+   "children": 0,
+   "step_free": false,
+   "nights": 3,
+   "status": "in_house",
+   "room": 102,
+   "comment": ""
+  },
+  {
+   "booking_id": "B7926",
+   "guest": "Olga Jones",
+   "room_type": "single",
+   "children": 0,
+   "step_free": false,
+   "nights": 4,
+   "status": "in_house",
+   "room": 302,
+   "comment": ""
+  },
+  {
+   "booking_id": "B7932",
+   "guest": "Xin Walker",
+   "room_type": "single",
+   "children": 0,
+   "step_free": false,
+   "nights": 4,
+   "status": "in_house",
+   "room": 101,
+   "comment": ""
+  },
+  {
+   "booking_id": "B7936",
+   "guest": "Arjun Zhang",
+   "room_type": "single",
+   "children": 0,
+   "step_free": false,
+   "nights": 1,
+   "status": "checked_out",
+   "room": 402,
+   "comment": "",
+   "checkout_due": "09:30"
+  },
+  {
+   "booking_id": "B7939",
+   "guest": "Grace Zhang",
+   "room_type": "double",
+   "children": 0,
+   "step_free": false,
+   "nights": 1,
+   "status": "checked_out",
+   "room": 103,
+   "comment": "",
+   "checkout_due": "10:30"
+  },
+  {
+   "booking_id": "B7947",
+   "guest": "Zoe Xu",
+   "room_type": "single",
+   "children": 0,
+   "step_free": false,
+   "nights": 2,
+   "status": "checked_out",
+   "room": 401,
+   "comment": "",
+   "checkout_due": "08:45"
+  }
+ ],
+ "hotel_time": "21:59"
+}
